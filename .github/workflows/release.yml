@@ -38,6 +38,7 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           gh release create "$GITHUB_REF_NAME" \
             "dist/UzAlifbo-$version.zip" \
+            "dist/UzAlifbo-mac-$version.zip" \
             dist/UzAlifbo.dotm \
             --title "Oʻzbek Alifbo $version" \
             --notes-file dist/release-notes.md

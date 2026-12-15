@@ -1,6 +1,6 @@
 {
   "name": "uztranslit",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "O'zbek Alifbo - Uzbek Latin / Cyrillic / new alphabet (O' G' Sh Ch -> Ö Ğ Ş Ç) converter add-in for Microsoft Word",
   "private": true,
   "scripts": {

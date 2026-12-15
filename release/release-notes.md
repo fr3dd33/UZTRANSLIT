@@ -21,7 +21,16 @@ Run `Uninstall.cmd` to remove it.
 
 **Requirements:** Windows with Microsoft Word 2016, 2019, 2021 or Microsoft 365.
 
-`UzAlifbo.dotm` on its own is for people who prefer to install by hand: copy it to `%APPDATA%\Microsoft\Word\STARTUP` and tick **Unblock** in its Properties.
+### 🍏 Mac (Word 2016 yoki yangiroq / or later)
+
+1. **`UzAlifbo-mac-{VERSION}.zip`** ni yuklab oling va ikki marta bosib oching. / Download **`UzAlifbo-mac-{VERSION}.zip`** and double-click it to extract.
+2. Word'dan chiqing (**Cmd+Q**). / Quit Word.
+3. **`Install.command`** → oʻng tugma / right-click → **Open** → **Open**. If macOS offers no Open button: **System Settings → Privacy & Security → Open Anyway**.
+4. Word'ni oching: lentada **Oʻzbek Alifbo** yorligʻi. / Open Word: the **Oʻzbek Alifbo** tab appears.
+
+Batafsil: ZIP ichidagi `README.txt`. / Details, including a manual install: `README.txt` in the ZIP.
+
+`UzAlifbo.dotm` on its own is for people who prefer to install by hand: on Windows copy it to `%APPDATA%\Microsoft\Word\STARTUP` and tick **Unblock** in its Properties; on a Mac copy it to `~/Library/Group Containers/UBF8T346G9.Office/User Content/Startup/Word`.
 
 ### What's new
 

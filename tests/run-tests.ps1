@@ -126,6 +126,15 @@ try {
         Check "table doc mode $($c[0]) link kept" ($doc.Hyperlinks.Count.ToString() + ' ' + $doc.Hyperlinks(1).Address) '1 http://kun.uz/'
         [void][System.__ComObject].InvokeMember('Close', [Reflection.BindingFlags]::InvokeMethod, $null, $doc, @(0))
     }
+
+    # the built-in self-test (UzSelfTest, what Mac testers run) must pass here too
+    Log 'self-test'
+    $rep = [string](RunW 'UzSelfTestRun' @())
+    $last = ($rep -split "`r")[-1]
+    if ($last -notmatch '^RESULT: (\d+) passed, 0 failed$' -or [int]$Matches[1] -lt 90) { Log $rep }
+    Check 'built-in self-test' ($last -replace '\d+ passed', 'N passed') 'RESULT: N passed, 0 failed'
+    Check 'self-test left no documents open' $word.Documents.Count 0
+    Check 'self-test restored options' ((RunW 'UzGetOption' @('Typographic')).ToString() + (RunW 'UzGetOption' @('SkipLinks')).ToString()) 'FalseTrue'
 }
 finally {
     try { (RunW 'UzSetOption' @('Typographic', $false)) } catch { }

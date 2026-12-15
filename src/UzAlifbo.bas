@@ -17,10 +17,15 @@ Attribute VB_Name = "UzAlifbo"
 '  This file must stay pure ASCII: every non-ASCII character is written as
 '  ChrW(&H....) or as a \uXXXX escape decoded by U(), so the module works with
 '  any Windows code page.
+'
+'  Runs on Word for Windows and Word for Mac (2016 or later): the only
+'  Windows API call (Unicode message box) is replaced by MsgBox on the Mac.
 '===============================================================================
 Option Explicit
 
-#If VBA7 Then
+#If Mac Then
+' Word for Mac: MsgBox is Unicode already
+#ElseIf VBA7 Then
 Private Declare PtrSafe Function MessageBoxW Lib "user32" (ByVal hWnd As LongPtr, ByVal lpText As LongPtr, ByVal lpCaption As LongPtr, ByVal uType As Long) As Long
 #Else
 Private Declare Function MessageBoxW Lib "user32" (ByVal hWnd As Long, ByVal lpText As Long, ByVal lpCaption As Long, ByVal uType As Long) As Long
@@ -106,13 +111,14 @@ Public Sub UzHelp()
         "   Yangi    \u00D6 \u011E \u015E \u00C7\n\n" &
         "Yangi alifbo:  O' \u2192 \u00D6,  G' \u2192 \u011E,  Sh \u2192 \u015E,  Ch \u2192 \u00C7\n\n" &
         "\u2022 Formatlash (qalin, rang, shrift) saqlanadi.\n" &
-        "\u2022 Har bir o\u02BBgirish Ctrl+Z bilan bir qadamda bekor qilinadi.\n" &
+        "\u2022 Har bir o\u02BBgirish Ctrl+Z (Mac: Cmd+Z) bilan bir qadamda bekor qilinadi.\n" &
         "\u2022 Havolalar, e-mail manzillar va rim raqamlari (XXI, IV) o\u02BBzgartirilmaydi.\n" &
         "\u2022 \u00ABTipografik apostrof\u00BB yoqilsa, lotinda o\u02BB g\u02BB va tutuq belgisi \u02BC ishlatiladi; " &
         "aks holda oddiy ' belgisi.\n\n" &
-        "Makroslar: UzLatinToCyrillic, UzCyrillicToLatin, UzLatinToNew, UzNewToLatin, UzCyrillicToNew, UzNewToCyrillic.\n\n" &
+        "Makroslar: UzLatinToCyrillic, UzCyrillicToLatin, UzLatinToNew, UzNewToLatin, UzCyrillicToNew, UzNewToCyrillic; " &
+        "tekshiruv: UzSelfTest.\n\n" &
         "Versiya " & UZ_VERSION
-    UMsg U(Replace(t, "\n", vbCrLf)), MB_ICONINFO
+    UMsg U(t), MB_ICONINFO
 End Sub
 
 
@@ -206,6 +212,20 @@ Public Sub UzShowTab()
     If Not mRibbon Is Nothing Then mRibbon.ActivateTab "UzA_Tab"
 End Sub
 
+' Version of this add-in, e.g. "1.1.0"
+Public Function UzVersion() As String
+    UzVersion = UZ_VERSION
+End Function
+
+' Current value of an option: name = "Typographic" or "SkipLinks"
+Public Function UzGetOption(ByVal optName As String) As Boolean
+    LoadOptions
+    Select Case LCase$(optName)
+    Case "typographic": UzGetOption = mTypo
+    Case "skiplinks": UzGetOption = mSkipLinks
+    End Select
+End Function
+
 ' Change an option for this session and save it: name = "Typographic" or "SkipLinks"
 Public Sub UzSetOption(ByVal optName As String, ByVal value As Boolean)
     LoadOptions
@@ -274,7 +294,7 @@ Finish:
     Application.ScreenUpdating = True
     If hadTrack Then doc.TrackRevisions = True
     If Not ur Is Nothing Then ur.EndCustomRecord
-    Application.StatusBar = U("O\u02BBzbek Alifbo: ") & ModeLabel(mode) & " - " & total & U(" ta so\u02BBz o\u02BBgirildi.") & _
+    SetStatus U("O\u02BBzbek Alifbo: ") & ModeLabel(mode) & " - " & total & U(" ta so\u02BBz o\u02BBgirildi.") & _
         IIf(mSkipped > 0, " " & mSkipped & U(" ta so\u02BBzni o\u02BBzgartirib bo\u02BBlmadi."), "")
     On Error GoTo 0
     If errNo <> 0 Then Err.Raise errNo, "UzAlifbo", errMsg
@@ -344,7 +364,7 @@ Private Function ConvertRange(ByVal target As Range, ByVal mode As Long) As Long
             If pos >= target.End Then Exit Do
             r.SetRange pos, pos
             seen = seen + 1
-            If (seen Mod 500) = 0 Then Application.StatusBar = U("O\u02BBzbek Alifbo: ") & seen & " ..."
+            If (seen Mod 500) = 0 Then SetStatus U("O\u02BBzbek Alifbo: ") & seen & " ..."
         End If
     Loop
     ConvertRange = changed
@@ -1103,13 +1123,23 @@ End Function
 Private Function UMsg(ByVal sText As String, ByVal flags As Long) As Long
     Dim cap As String
     cap = U("O\u02BBzbek Alifbo")
+#If Mac Then
+    UMsg = MsgBox(sText, flags, cap)                    ' same flag and result values
+#Else
     UMsg = MessageBoxW(0, StrPtr(sText), StrPtr(cap), flags Or &H2000& Or &H10000)
+#End If
 End Function
+
+' Status bar text; never lets a missing status bar stop a conversion
+Private Sub SetStatus(ByVal s As String)
+    On Error Resume Next
+    Application.StatusBar = s
+End Sub
 
 ' Decodes \uXXXX escapes
 Private Function U(ByVal s As String) As String
     Dim p As Long
-    s = Replace(s, "\n", vbCrLf)
+    s = Replace(s, "\n", vbNewLine)
     p = InStr(1, s, "\u", vbBinaryCompare)
     Do While p > 0
         s = Left$(s, p - 1) & ChrW(CLng("&H" & Mid$(s, p + 2, 4))) & Mid$(s, p + 6)

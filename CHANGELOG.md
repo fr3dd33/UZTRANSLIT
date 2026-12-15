@@ -3,6 +3,12 @@
 Each release on GitHub uses the section for its version as its "What's new" text.
 Add a new `## x.y.z` section at the top before tagging a release.
 
+## 1.1.0 — not released yet
+
+- New: Word for Mac (2016 or later). `UzAlifbo-mac-1.1.0.zip` has the same add-in with a Mac installer (`Install.command`), an uninstaller and a guide in Uzbek and English.
+- New: built-in self-test. In Word, run the macro `UzSelfTest` to check the add-in on your computer; it opens a report document.
+- The Help window mentions Cmd+Z for Mac users.
+
 ## 1.0.1 — 2026-12-15
 
 - Fixed: on Windows set to Russian, Uzbek and many other regional formats, every button failed with "Поле «Найти» содержит неверный шаблон поиска" / "The Find What text contains a Pattern Match expression which is not valid". Word search patterns no longer depend on the Windows list separator.

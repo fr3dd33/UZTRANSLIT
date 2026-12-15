@@ -29,11 +29,22 @@ A Word add-in that converts Uzbek text between three scripts, in every direction
 3. Word'ni yoping va **`Install.cmd`** ni ikki marta bosing. Windows ogohlantirsa: **Подробнее / More info → Выполнить в любом случае / Run anyway**.
 4. Word'ni oching: lentada **Oʻzbek Alifbo** yorligʻi paydo boʻladi.
 
+### Mac
+
+Word 2016 for Mac or later (2019, 2021, Microsoft 365).
+
+1. Download **`UzAlifbo-mac-x.y.z.zip`** and double-click it to extract.
+2. Quit Word (Cmd+Q).
+3. Right-click **`Install.command`** → **Open** → **Open**. If macOS offers no Open button, go to **System Settings → Privacy & Security → Open Anyway**.
+4. Open Word: the **Oʻzbek Alifbo** tab appears.
+
+`README.txt` in the ZIP has the Uzbek steps, a Terminal alternative and a manual install. `Uninstall.command` removes the add-in.
+
 ## Use
 
 1. Select text, or select nothing to convert the whole document.
 2. Click a button: **Lotin → Кирилл**, **Кирилл → Lotin**, **Lotin → Yangi**, **Yangi → Lotin**, **Кирилл → Yangi** or **Yangi → Кирилл**.
-3. Ctrl+Z undoes the whole conversion in one step.
+3. Ctrl+Z (Cmd+Z on a Mac) undoes the whole conversion in one step.
 
 What it does:
 
@@ -69,9 +80,10 @@ node build.js
 
 To install your own build into Word, run `install.ps1` (and `uninstall.ps1` to remove it).
 
-`node build.js --release` also writes `dist/UzAlifbo-<version>.zip` and `dist/release-notes.md`. The ZIP holds `UzAlifbo.dotm`, `Install.cmd`, `Uninstall.cmd` and `README.txt`, and the files for it are in `release/`.
+`node build.js --release` also writes `dist/UzAlifbo-<version>.zip`, `dist/UzAlifbo-mac-<version>.zip` and `dist/release-notes.md`. The Windows ZIP holds `UzAlifbo.dotm`, `Install.cmd`, `Uninstall.cmd` and `README.txt` (from `release/`); the Mac ZIP holds the same add-in with `Install.command`, `Uninstall.command` and `README.txt` (from `release/mac/`). Both use the same `UzAlifbo.dotm`.
 
-- `src/UzAlifbo.bas`: the VBA converter (ASCII only; non-ASCII characters are written as `ChrW`/`\uXXXX`).
+- `src/UzAlifbo.bas`: the VBA converter (ASCII only; non-ASCII characters are written as `ChrW`/`\uXXXX`). It runs on Windows and Mac; `#If Mac` picks the message box.
+- `src/UzAlifboTest.bas`: the built-in self-test `UzSelfTest`. `build.js` adds the word lists from `tests/cases.json`.
 - `src/customUI.xml`: the ribbon tab. `assets/*.png` are the icons; `tools/make-icons.ps1` redraws them.
 - `build.js`: packs everything into `dist/UzAlifbo.dotm` with Node.js only. It writes the VBA project (`vbaProject.bin`, [MS-OVBA] in an [MS-CFB] compound file) from source, so Word is not needed to build.
 
@@ -85,7 +97,9 @@ powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1
 powershell -ExecutionPolicy Bypass -File tests\ui-check.ps1
 ```
 
-`run-tests.ps1` covers all six directions, typographic apostrophes, round trips, formatting inside a word, headers, link skipping, single-step undo and selection-only conversion. `ui-check.ps1` opens a visible Word window and clicks a ribbon button through UI Automation.
+`run-tests.ps1` covers all six directions, typographic apostrophes, round trips, formatting inside a word, headers, link skipping, single-step undo, selection-only conversion and a letter that starts with a table, and runs the built-in self-test. `ui-check.ps1` opens a visible Word window and clicks a ribbon button through UI Automation.
+
+On a Mac there is no automated runner: open Word, then **Tools → Macro → Macros… → UzSelfTest → Run**. It runs the same word lists and document checks inside Word and opens a report document.
 
 ## Publishing a release
 

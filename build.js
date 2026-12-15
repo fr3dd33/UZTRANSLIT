@@ -32,9 +32,34 @@ const utf16 = s => Buffer.from(s, 'utf16le');
 
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 
+// VBA string literal, pure ASCII: other characters become \uXXXX (decoded by T() in VBA)
+function vbaString(s) {
+  if (s.includes('\\')) throw new Error('backslash in test text: ' + s);
+  return '"' + [...s].map(ch => {
+    const c = ch.codePointAt(0);
+    if (c > 0xFFFF) throw new Error('character outside the BMP: ' + s);
+    if (c < 0x20 || c > 0x7E) return '\\u' + c.toString(16).toUpperCase().padStart(4, '0');
+    return ch === '"' ? '""' : ch;
+  }).join('') + '"';
+}
+
+// the self-test's word lists, from tests/cases.json
+function generatedCases() {
+  const c = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'cases.json'), 'utf8'));
+  const out = ['Private Sub WordCases()'];
+  for (let mode = 1; mode <= 6; mode++) for (const [a, b] of c[mode]) out.push(`    W ${mode}, ${vbaString(a)}, ${vbaString(b)}`);
+  out.push('End Sub', '', 'Private Sub TypoCases()');
+  for (const [mode, a, b] of c.typographic) out.push(`    W ${mode}, ${vbaString(a)}, ${vbaString(b)}`);
+  out.push('End Sub', '', 'Private Sub RoundTrips()');
+  for (const t of c.roundtrip) out.push(`    R ${vbaString(t)}`);
+  out.push('End Sub');
+  return out.join('\n');
+}
+
 function readSource(file) {
   let s = fs.readFileSync(path.join(ROOT, 'src', file), 'utf8').replace(/\r\n/g, '\n');
   s = s.replace('Private Const UZ_VERSION As String = "dev"', `Private Const UZ_VERSION As String = "${VERSION}"`);
+  if (s.includes("'@@CASES@@")) s = s.replace("'@@CASES@@", generatedCases());
   const bad = s.match(/[^\x00-\x7e]/);
   if (bad) throw new Error(`${file}: non-ASCII character ${JSON.stringify(bad[0])}`);
   // Word wildcard {n,m} uses the Windows list separator ("," or ";"): such a
@@ -301,6 +326,8 @@ function buildCfb(root) {
 }
 
 // ---------------------------------------------------------------- ZIP writer
+// f.mode (optional, e.g. 0o755) stores Unix permissions, so macOS Archive
+// Utility extracts an executable .command script.
 function zip(files) {
   const local = [], central = [];
   let offset = 0;
@@ -317,6 +344,10 @@ function zip(files) {
     ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(0, 8); ch.writeUInt16LE(8, 10);
     ch.writeUInt16LE(0, 12); ch.writeUInt16LE(dosDate, 14); ch.writeUInt32LE(crc, 16); ch.writeUInt32LE(comp.length, 20);
     ch.writeUInt32LE(f.data.length, 24); ch.writeUInt16LE(name.length, 28); ch.writeUInt32LE(offset, 42);
+    if (f.mode) {
+      ch.writeUInt16LE((3 << 8) | 20, 4);                 // made by: Unix
+      ch.writeUInt32LE(((0o100000 | f.mode) << 16) >>> 0, 38);  // external attributes: regular file + mode
+    }
     local.push(lh, name, comp);
     central.push(ch, name);
     offset += 30 + name.length + comp.length;
@@ -348,6 +379,7 @@ function build(opts = {}) {
   const modules = opts.modules || [
     { name: 'ThisDocument', type: 'doc', source: readSource('ThisDocument.cls') },
     { name: 'UzAlifbo', type: 'std', source: readSource('UzAlifbo.bas') },
+    { name: 'UzAlifboTest', type: 'std', source: readSource('UzAlifboTest.bas') },
   ];
   const OUT = opts.out || DEFAULT_OUT;
   for (const m of modules) {
@@ -415,6 +447,7 @@ function build(opts = {}) {
 
 // ---------------------------------------------------------------- release package for ordinary users
 // dist/UzAlifbo-<version>.zip : UzAlifbo/{UzAlifbo.dotm, Install.cmd, Uninstall.cmd, README.txt}
+// dist/UzAlifbo-mac-<version>.zip : UzAlifbo/{UzAlifbo.dotm, Install.command, Uninstall.command, README.txt}
 // dist/release-notes.md       : text for the GitHub release page
 function release() {
   const dotm = build();
@@ -432,6 +465,21 @@ function release() {
     { name: 'UzAlifbo/README.txt', data: bom(text('README.txt')) },
   ]));
 
+  // dist/UzAlifbo-mac-<version>.zip : the same add-in with Mac installer scripts
+  // (UTF-8, LF line endings, executable) and the Mac guide
+  const lf = f => fs.readFileSync(path.join(ROOT, 'release', 'mac', f), 'utf8')
+    .replace(/\r\n/g, '\n').replace(/\{VERSION\}/g, VERSION);
+  for (const f of ['Install.command', 'Uninstall.command']) {
+    if (!lf(f).startsWith('#!/bin/bash\n')) throw new Error(`release/mac/${f} must start with #!/bin/bash`);
+  }
+  const macZip = `UzAlifbo-mac-${VERSION}.zip`;
+  fs.writeFileSync(path.join(ROOT, 'dist', macZip), zip([
+    { name: 'UzAlifbo/UzAlifbo.dotm', data: fs.readFileSync(dotm), mode: 0o644 },
+    { name: 'UzAlifbo/Install.command', data: Buffer.from(lf('Install.command'), 'utf8'), mode: 0o755 },
+    { name: 'UzAlifbo/Uninstall.command', data: Buffer.from(lf('Uninstall.command'), 'utf8'), mode: 0o755 },
+    { name: 'UzAlifbo/README.txt', data: bom(lf('README.txt')), mode: 0o644 },
+  ]));
+
   // release notes = install guide + this version's section of CHANGELOG.md
   const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8').replace(/\r\n/g, '\n');
   const esc = VERSION.replace(/\./g, '\\.');
@@ -440,7 +488,7 @@ function release() {
   const notes = fs.readFileSync(path.join(ROOT, 'release', 'release-notes.md'), 'utf8')
     .replace(/\{VERSION\}/g, VERSION).replace('{CHANGES}', m[1].trim());
   fs.writeFileSync(path.join(ROOT, 'dist', 'release-notes.md'), notes);
-  console.log(`Packed dist/${zipName} and dist/release-notes.md`);
+  console.log(`Packed dist/${zipName}, dist/${macZip} and dist/release-notes.md`);
 }
 
 if (require.main === module) {

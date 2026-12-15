@@ -1,0 +1,43 @@
+# Publishes a GitHub release when a version tag is pushed:
+#   1. set "version" in package.json and add a "## x.y.z" section to CHANGELOG.md
+#   2. git tag vx.y.z && git push origin vx.y.z
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check that the tag matches package.json
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+
+      - name: Build add-in and release package
+        run: node build.js --release
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" \
+            "dist/UzAlifbo-$version.zip" \
+            dist/UzAlifbo.dotm \
+            --title "Oʻzbek Alifbo $version" \
+            --notes-file dist/release-notes.md

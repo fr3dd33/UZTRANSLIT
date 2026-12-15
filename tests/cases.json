@@ -1,0 +1,92 @@
+{
+  "1": [
+    ["O'zbekiston", "Ўзбекистон"],
+    ["O'ZBEKISTON", "ЎЗБЕКИСТОН"],
+    ["Oʻzbekiston", "Ўзбекистон"],
+    ["O‘zbekiston", "Ўзбекистон"],
+    ["O’zbekiston", "Ўзбекистон"],
+    ["shahar", "шаҳар"],
+    ["Shahar SHAHAR", "Шаҳар ШАҲАР"],
+    ["choy", "чой"],
+    ["G'ayrat", "Ғайрат"],
+    ["tog' bog'", "тоғ боғ"],
+    ["yo'l", "йўл"],
+    ["Yoshlar", "Ёшлар"],
+    ["yulduz yaxshi yer", "юлдуз яхши ер"],
+    ["ertak Ertaga aeroport poeziya kecha", "эртак Эртага аэропорт поэзия кеча"],
+    ["ma'no san'at Qur'on", "маъно санъат Қуръон"],
+    ["Is'hoq", "Исҳоқ"],
+    ["obyekt", "объект"],
+    ["konstitutsiya aytsa ketsa", "конституция айтса кетса"],
+    ["sentyabr kompyuterlar", "сентябрь компьютерлар"],
+    ["XXI asr, IV bob", "XXI аср, IV боб"],
+    ["‘salom’", "‘салом’"],
+    ["qo'shiq g'o'za Choʻlpon", "қўшиқ ғўза Чўлпон"],
+    ["Bugun havo juda yaxshi.", "Бугун ҳаво жуда яхши."],
+    ["www.kun.uz saytida", "www.kun.uz сайтида"],
+    ["Yozing: info@gov.uz", "Ёзинг: info@gov.uz"],
+    ["https://lex.uz/docs/123 ga qarang", "https://lex.uz/docs/123 га қаранг"],
+    ["Ölka şahar çöl", "Ўлка шаҳар чўл"]
+  ],
+  "2": [
+    ["Ўзбекистон", "O'zbekiston"],
+    ["ЎЗБЕКИСТОН", "O'ZBEKISTON"],
+    ["Шаҳар ШАҲАР", "Shahar SHAHAR"],
+    ["чой", "choy"],
+    ["Ғайрат", "G'ayrat"],
+    ["ер Эртак келди", "yer Ertak keldi"],
+    ["маъно", "ma'no"],
+    ["Исҳоқ", "Is'hoq"],
+    ["объект", "obyekt"],
+    ["милиция цирк", "militsiya sirk"],
+    ["сентябрь", "sentyabr"],
+    ["ёшлар Ҳаёт поэзия Яхши", "yoshlar Hayot poeziya Yaxshi"],
+    ["ЧЎЛПОН Чўлпон", "CHO'LPON Cho'lpon"],
+    ["Hello Ўзбекистон", "Hello O'zbekiston"],
+    ["мўъжиза", "mo'jiza"],
+    ["Бугун ҳаво жуда яхши.", "Bugun havo juda yaxshi."]
+  ],
+  "3": [
+    ["O'zbekiston", "Özbekiston"],
+    ["O'ZBEKISTON", "ÖZBEKISTON"],
+    ["cho'qqi", "çöqqi"],
+    ["shahar Shahar SHAHAR", "şahar Şahar ŞAHAR"],
+    ["G'ayrat tog'", "Ğayrat toğ"],
+    ["Is'hoq", "Ishoq"],
+    ["ma'no", "ma'no"],
+    ["Oʻzbekiston", "Özbekiston"],
+    ["Hello world", "Hello world"]
+  ],
+  "4": [
+    ["Özbekiston", "O'zbekiston"],
+    ["ÖZBEKISTON", "O'ZBEKISTON"],
+    ["şahar Şahar ŞAHAR", "shahar Shahar SHAHAR"],
+    ["çöqqi", "cho'qqi"],
+    ["Ğayrat toğ", "G'ayrat tog'"],
+    ["Ishoq", "Is'hoq"]
+  ],
+  "5": [
+    ["Ўзбекистон", "Özbekiston"],
+    ["шаҳар ШАҲАР", "şahar ŞAHAR"],
+    ["Исҳоқ", "Ishoq"],
+    ["чўққи", "çöqqi"],
+    ["маъно", "ma'no"],
+    ["Ғайрат", "Ğayrat"]
+  ],
+  "6": [
+    ["Özbekiston", "Ўзбекистон"],
+    ["şahar", "шаҳар"],
+    ["Ishoq", "Исҳоқ"],
+    ["çöqqi", "чўққи"],
+    ["toğ yöl", "тоғ йўл"],
+    ["Ğayrat", "Ғайрат"]
+  ],
+  "typographic": [
+    [2, "Ўзбекистон маъно Ғайрат", "Oʻzbekiston maʼno Gʻayrat"],
+    [4, "Özbekiston Ishoq", "Oʻzbekiston Isʼhoq"]
+  ],
+  "roundtrip": [
+    "Oʻzbekiston Respublikasi Konstitutsiyasi. Toshkent shahri, choʻl, togʻ, maʼno, yoʻl, Yoshlar, Ertak, Isʼhoq.",
+    "Bugun havo juda yaxshi, qo'shiq aytamiz va g'alaba qozonamiz!"
+  ]
+}

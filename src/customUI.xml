@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<customUI xmlns="http://schemas.microsoft.com/office/2006/01/customui" onLoad="UzA_OnLoad">
+  <ribbon>
+    <tabs>
+      <tab id="UzA_Tab" label="Oʻzbek Alifbo" keytip="UZ">
+
+        <group id="UzA_GrpCyr" label="→ Кирилл">
+          <button id="btnLatCyr" size="large" image="icoCyr"
+                  label="Lotin → Кирилл"
+                  screentip="Lotin → Кирилл"
+                  supertip="Oʻzbekcha lotin yozuvini (O' G' Sh Ch) kirill yozuviga oʻgiradi: Oʻzbekiston → Ўзбекистон.&#13;Belgilangan matn yoki, hech narsa belgilanmagan boʻlsa, butun hujjat."
+                  onAction="UzA_OnAction"/>
+          <button id="btnNewCyr" size="large" image="icoCyr"
+                  label="Yangi → Кирилл"
+                  screentip="Yangi alifbo → Кирилл"
+                  supertip="Yangi alifbodagi (Ö Ğ Ş Ç) matnni kirill yozuviga oʻgiradi: Özbekiston → Ўзбекистон."
+                  onAction="UzA_OnAction"/>
+        </group>
+
+        <group id="UzA_GrpLat" label="→ Lotin">
+          <button id="btnCyrLat" size="large" image="icoLat"
+                  label="Кирилл → Lotin"
+                  screentip="Кирилл → Lotin"
+                  supertip="Kirill yozuvini oʻzbek lotin yozuviga (O' G' Sh Ch) oʻgiradi: Ўзбекистон → Oʻzbekiston."
+                  onAction="UzA_OnAction"/>
+          <button id="btnNewLat" size="large" image="icoLat"
+                  label="Yangi → Lotin"
+                  screentip="Yangi alifbo → Lotin"
+                  supertip="Ö → Oʻ,  Ğ → Gʻ,  Ş → Sh,  Ç → Ch."
+                  onAction="UzA_OnAction"/>
+        </group>
+
+        <group id="UzA_GrpNew" label="→ Yangi alifbo (Ö Ğ Ş Ç)">
+          <button id="btnLatNew" size="large" image="icoNew"
+                  label="Lotin → Yangi"
+                  screentip="Lotin → Yangi alifbo"
+                  supertip="Oʻ → Ö,  Gʻ → Ğ,  Sh → Ş,  Ch → Ç:  Oʻzbekiston → Özbekiston, choʻqqi → çöqqi."
+                  onAction="UzA_OnAction"/>
+          <button id="btnCyrNew" size="large" image="icoNew"
+                  label="Кирилл → Yangi"
+                  screentip="Кирилл → Yangi alifbo"
+                  supertip="Kirill yozuvini yangi alifboga oʻgiradi: Ўзбекистон → Özbekiston, шаҳар → şahar."
+                  onAction="UzA_OnAction"/>
+        </group>
+
+        <group id="UzA_GrpOpt" label="Sozlamalar">
+          <checkBox id="chkTypo" label="Tipografik apostrof (oʻ gʻ ʼ)"
+                    screentip="Tipografik apostrof"
+                    supertip="Yoqilgan: lotin yozuvida oʻ gʻ (U+02BB) va tutuq belgisi ʼ (U+02BC) ishlatiladi.&#13;Oʻchirilgan: oddiy ' belgisi."
+                    getPressed="UzA_GetPressed" onAction="UzA_OnToggle"/>
+          <checkBox id="chkLinks" label="Havola va e-mailga tegmaslik"
+                    screentip="Havolalarni oʻtkazib yuborish"
+                    supertip="www.kun.uz, https://..., info@example.uz kabi manzillar oʻzgartirilmaydi."
+                    getPressed="UzA_GetPressed" onAction="UzA_OnToggle"/>
+          <button id="btnHelp" label="Yordam" image="icoHelp"
+                  screentip="Oʻzbek Alifbo haqida"
+                  onAction="UzA_OnAction"/>
+        </group>
+
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>

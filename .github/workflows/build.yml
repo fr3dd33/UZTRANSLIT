@@ -1,0 +1,29 @@
+# Builds the add-in and release package on every push and pull request, so a
+# broken build is caught before tagging. Download the result from the run's
+# "Artifacts" section to try it.
+name: Build
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build add-in and release package
+        run: node build.js --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UzAlifbo-package
+          path: |
+            dist/UzAlifbo-*.zip
+            dist/release-notes.md

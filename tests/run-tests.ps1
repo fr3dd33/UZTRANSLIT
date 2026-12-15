@@ -1,9 +1,11 @@
 ﻿# Loads dist\UzAlifbo.dotm into a separate, hidden Word instance and checks the
 # converter.  Documents already open in Word are never touched.
 #   powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1
+param([string]$dotm)                                   # default: dist\UzAlifbo.dotm
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$dotm = Join-Path $root 'dist\UzAlifbo.dotm'
+if (-not $dotm) { $dotm = Join-Path $root 'dist\UzAlifbo.dotm' }
+$dotm = (Resolve-Path $dotm).Path
 $cases = Get-Content (Join-Path $PSScriptRoot 'cases.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 
 $before = @(Get-Process WINWORD -ErrorAction SilentlyContinue | ForEach-Object Id)
@@ -26,7 +28,12 @@ function Check([string]$name, $got, $want) {
 try {
     $word.Visible = $false
     $word.DisplayAlerts = 0
-    $null = $word.AddIns.Add($dotm, $true)
+    # An installed copy (Word\STARTUP) would answer the macro calls instead of the
+    # build under test: unload it in this hidden instance only.
+    foreach ($a in @($word.AddIns)) { if ($a.Name -like 'UzAlifbo*' -and $a.Installed) { $a.Installed = $false } }
+    $addin = $word.AddIns.Add($dotm, $true)
+    $loaded = @($word.Templates | Where-Object { $_.Name -like 'UzAlifbo*' } | ForEach-Object FullName)
+    if (-not $addin.Installed -or $loaded.Count -ne 1 -or $loaded[0] -ne $dotm) { throw "The add-in under test did not load alone: $($loaded -join ', ')" }
     (RunW 'UzSetOption' @('Typographic', $false))
     (RunW 'UzSetOption' @('SkipLinks', $true))
 
@@ -83,10 +90,46 @@ try {
     $doc.Range(14, 27).Select()
     $null = (RunW 'UzConvertSelection' @(1))
     Check 'selection only' ($doc.Content.Text.TrimEnd([char]13)) 'Birinchi gap. Иккинчи гап.'
+
+    # every direction on a real document (each uses its own Find pattern)
+    $docCases = @(
+        @(1, "Bugun shahar go'zal: www.kun.uz", 'Бугун шаҳар гўзал: www.kun.uz'),
+        @(2, 'Бугун шаҳар гўзал', "Bugun shahar go'zal"),
+        @(3, "Bugun shahar go'zal, info@gov.uz", 'Bugun şahar gözal, info@gov.uz'),
+        @(4, 'Bugun şahar gözal', "Bugun shahar go'zal"),
+        @(5, 'Бугун шаҳар гўзал', 'Bugun şahar gözal'),
+        @(6, 'Bugun şahar gözal, https://lex.uz/docs', 'Бугун шаҳар гўзал, https://lex.uz/docs')
+    )
+    foreach ($c in $docCases) {
+        $doc.Content.Text = $c[1]
+        $null = (RunW 'UzConvertActive' @([int]$c[0]))
+        Check "document mode $($c[0])" ($doc.Content.Text.TrimEnd([char]13)) $c[2]
+    }
     [void][System.__ComObject].InvokeMember('Close', [Reflection.BindingFlags]::InvokeMethod, $null, $doc, @(0))
+
+    # a letter that starts with a table and has a hyperlink whose text ends in a
+    # word: 1.0.0 looped forever on the table and failed on the field end marker
+    $cell = { param($t, $c) $t.Cell(1, $c).Range.Text.TrimEnd([char]7).TrimEnd([char]13) }
+    foreach ($c in @(@(3, 'Davlat şahar', 'Çoy', 'Bugun çoy sayt şahar'), @(1, 'Давлат шаҳар', 'Чой', 'Бугун чой сайт шаҳар'))) {
+        $doc = $word.Documents.Add()
+        $doc.Content.Text = "Tabel`rBugun choy "
+        $t = $doc.Tables.Add($doc.Paragraphs(1).Range, 1, 2)
+        $t.Cell(1, 1).Range.Text = 'Davlat shahar'
+        $t.Cell(1, 2).Range.Text = 'Choy'
+        $at = $doc.Content
+        $at.SetRange($doc.Content.End - 1, $doc.Content.End - 1)
+        $null = $doc.Hyperlinks.Add($at, 'http://kun.uz/', '', '', 'sayt shahar')
+        $null = (RunW 'UzConvertActive' @([int]$c[0]))
+        Check "table doc mode $($c[0]) cell 1" (& $cell $t 1) $c[1]
+        Check "table doc mode $($c[0]) cell 2" (& $cell $t 2) $c[2]
+        Check "table doc mode $($c[0]) paragraph" ($doc.Paragraphs($doc.Paragraphs.Count).Range.Text.TrimEnd([char]13)) $c[3]
+        Check "table doc mode $($c[0]) link kept" ($doc.Hyperlinks.Count.ToString() + ' ' + $doc.Hyperlinks(1).Address) '1 http://kun.uz/'
+        [void][System.__ComObject].InvokeMember('Close', [Reflection.BindingFlags]::InvokeMethod, $null, $doc, @(0))
+    }
 }
 finally {
     try { (RunW 'UzSetOption' @('Typographic', $false)) } catch { }
+    try { if ($addin) { $addin.Delete() } } catch { }  # keep dist\ out of Word's Templates and Add-ins list
     [void][System.__ComObject].InvokeMember('Quit', [Reflection.BindingFlags]::InvokeMethod, $null, $word, @(0))
     [void][Runtime.InteropServices.Marshal]::ReleaseComObject($word)
     Start-Sleep -Milliseconds 500

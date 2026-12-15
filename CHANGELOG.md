@@ -3,6 +3,13 @@
 Each release on GitHub uses the section for its version as its "What's new" text.
 Add a new `## x.y.z` section at the top before tagging a release.
 
+## 1.0.1 — 2026-12-15
+
+- Fixed: on Windows set to Russian, Uzbek and many other regional formats, every button failed with "Поле «Найти» содержит неверный шаблон поиска" / "The Find What text contains a Pattern Match expression which is not valid". Word search patterns no longer depend on the Windows list separator.
+- Fixed: Word froze when converting a whole document that starts with a table (for example a two-column letterhead), from Latin to Cyrillic or to the new alphabet.
+- Fixed: a word at the very end of a hyperlink's text stopped the conversion with an error. A word Word refuses to change is now left as it is and counted in the status bar instead.
+- Search options left on in Word's Find dialog (ignore punctuation, match prefix and so on) no longer affect the conversion.
+
 ## 1.0.0 — 2026-12-15
 
 First release.

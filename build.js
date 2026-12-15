@@ -37,6 +37,10 @@ function readSource(file) {
   s = s.replace('Private Const UZ_VERSION As String = "dev"', `Private Const UZ_VERSION As String = "${VERSION}"`);
   const bad = s.match(/[^\x00-\x7e]/);
   if (bad) throw new Error(`${file}: non-ASCII character ${JSON.stringify(bad[0])}`);
+  // Word wildcard {n,m} uses the Windows list separator ("," or ";"): such a
+  // pattern works on one PC and is "invalid" on another. Keep them out.
+  const quant = s.match(/\{\d*[,;]\d*\}/);
+  if (quant) throw new Error(`${file}: Word wildcard quantifier ${quant[0]} is locale-dependent; use MoveEndWhile instead`);
   if (!s.endsWith('\n')) s += '\n';
   return Buffer.from(s.replace(/\n/g, '\r\n'), 'latin1');
 }

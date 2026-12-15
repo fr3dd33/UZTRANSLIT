@@ -32,7 +32,9 @@ $mine = @(Get-Process WINWORD | Where-Object { $before -notcontains $_.Id } | Fo
 if ($word.Documents.Count -gt 0) { throw 'Got an existing Word instance; aborting.' }
 $ok = $false
 try {
-    $null = $word.AddIns.Add($dotm, $true)
+    # unload an installed copy (Word\STARTUP) so the build under test owns the ribbon
+    foreach ($a in @($word.AddIns)) { if ($a.Name -like 'UzAlifbo*' -and $a.Installed) { $a.Installed = $false } }
+    $addin = $word.AddIns.Add($dotm, $true)
     $doc = $word.Documents.Add()
     $doc.Content.Text = "Salom, O'zbekiston! Shahar, choy, tog' va g'alaba."
     $word.Visible = $true
@@ -59,6 +61,7 @@ try {
     [void](Invoke-Com $doc 'Close' @(0))
 }
 finally {
+    try { if ($addin) { $addin.Delete() } } catch { }
     try { [void](Invoke-Com $word 'Quit' @(0)) } catch { }
     Start-Sleep -Milliseconds 500
     foreach ($id in $mine) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }

@@ -37,6 +37,8 @@ Public Const UZ_NEW_CYR As Long = 6
 Private Const APP_KEY As String = "UzAlifbo"
 Private Const UZ_VERSION As String = "dev"     ' set by build.js from package.json
 Private Const UNDEF As Long = 9999999          ' wdUndefined
+Private Const FORWARD_ALL As Long = 1073741823     ' wdForward
+Private Const BACKWARD_ALL As Long = -1073741823   ' wdBackward
 
 ' message box flags
 Private Const MB_OKCANCEL As Long = &H1
@@ -53,6 +55,7 @@ Private mTypo As Boolean          ' typographic apostrophes: o<U+02BB> g<U+02BB>
 Private mSkipLinks As Boolean     ' do not touch URLs / e-mail addresses
 Private mOptsLoaded As Boolean
 Private mRibbon As Object
+Private mSkipped As Long          ' words Word refused to change in the last conversion
 
 ' current token (filled by LoadToken), 1-based, zero padded at the end
 Private mA() As Long              ' character codes
@@ -252,6 +255,7 @@ Private Function DoConvert(ByVal mode As Long, ByVal whole As Boolean) As Long
     Dim doc As Document, hadTrack As Boolean, ur As Object, total As Long
     Dim errNo As Long, errMsg As String
     Set doc = ActiveDocument
+    mSkipped = 0
     hadTrack = doc.TrackRevisions
     If hadTrack Then doc.TrackRevisions = False
     On Error Resume Next
@@ -270,7 +274,8 @@ Finish:
     Application.ScreenUpdating = True
     If hadTrack Then doc.TrackRevisions = True
     If Not ur Is Nothing Then ur.EndCustomRecord
-    Application.StatusBar = U("O\u02BBzbek Alifbo: ") & ModeLabel(mode) & " - " & total & U(" ta so\u02BBz o\u02BBgirildi.")
+    Application.StatusBar = U("O\u02BBzbek Alifbo: ") & ModeLabel(mode) & " - " & total & U(" ta so\u02BBz o\u02BBgirildi.") & _
+        IIf(mSkipped > 0, " " & mSkipped & U(" ta so\u02BBzni o\u02BBzgartirib bo\u02BBlmadi."), "")
     On Error GoTo 0
     If errNo <> 0 Then Err.Raise errNo, "UzAlifbo", errMsg
     DoConvert = total
@@ -295,33 +300,57 @@ End Function
 
 ' Finds every word of the source script inside target and converts it in place.
 Private Function ConvertRange(ByVal target As Range, ByVal mode As Long) As Long
-    Dim r As Range, skips As Collection, src As String, dst As String
-    Dim startPos As Long, nextPos As Long, changed As Long, seen As Long
+    Dim r As Range, skips As Collection, src As String, dst As String, chars As String
+    Dim startPos As Long, pos As Long, changed As Long, seen As Long, stalls As Long
     If target.Start >= target.End Then Exit Function
     If mSkipLinks And SourceIsLatin(mode) Then Set skips = FindLinks(target)
+    ' Find the first letter of a word, then extend over the rest of it.
+    ' No {n,m} quantifier: its separator follows the Windows list separator
+    ' ("," or ";"), so such a pattern is invalid on many non-English systems.
+    chars = TokenChars(mode)
+    pos = target.Start
     Set r = target.Duplicate
-    SetupFind r, TokenPattern(mode)
+    r.SetRange pos, pos
+    SetupFind r, "[" & chars & "]", True
+    ' The search always starts from a collapsed point. A range that starts in a
+    ' table cell and ends past the table is widened by Word to whole rows, so
+    ' searching "pos..end" can find the same letter again and loop forever.
     Do While r.Find.Execute
         If r.Start >= target.End Then Exit Do
-        If r.End > target.End Then r.End = target.End
-        startPos = r.Start
-        src = r.Text
-        dst = src
-        If Not InSkips(r, skips) Then dst = Translit(src, mode)
-        If dst <> src Then
-            ApplyToken r, src, dst
-            changed = changed + 1
+        If r.Start < pos Then                           ' went backwards: never loop on it
+            stalls = stalls + 1
+            If stalls > 3 Then Exit Do
+            r.SetRange pos, pos
+        Else
+            stalls = 0
+            startPos = r.Start
+            r.SetRange startPos, WordEnd(r, startPos, target.End, chars)
+            src = r.Text
+            dst = src
+            ' A word next to a field or content-control marker can report more
+            ' positions than letters: leave such a word alone rather than break it.
+            If Len(src) = r.End - r.Start And Not InSkips(r, skips) Then dst = Translit(src, mode)
+            If dst <> src Then
+                If TryApplyToken(r, src, dst) Then
+                    changed = changed + 1
+                Else
+                    dst = src
+                    mSkipped = mSkipped + 1
+                End If
+            End If
+            pos = startPos + Len(dst)
+            If Len(src) <> r.End - r.Start And r.End > pos Then pos = r.End
+            If Len(dst) = 0 Then pos = startPos + 1
+            If pos >= target.End Then Exit Do
+            r.SetRange pos, pos
+            seen = seen + 1
+            If (seen Mod 500) = 0 Then Application.StatusBar = U("O\u02BBzbek Alifbo: ") & seen & " ..."
         End If
-        nextPos = startPos + Len(dst)
-        If nextPos >= target.End Then Exit Do
-        r.SetRange nextPos, target.End
-        seen = seen + 1
-        If (seen Mod 500) = 0 Then Application.StatusBar = U("O\u02BBzbek Alifbo: ") & seen & " ..."
     Loop
     ConvertRange = changed
 End Function
 
-Private Sub SetupFind(ByVal r As Range, ByVal pattern As String)
+Private Sub SetupFind(ByVal r As Range, ByVal pattern As String, ByVal wildcards As Boolean)
     With r.Find
         .ClearFormatting
         .Text = pattern
@@ -332,9 +361,39 @@ Private Sub SetupFind(ByVal r As Range, ByVal pattern As String)
         .MatchWholeWord = False
         .MatchSoundsLike = False
         .MatchAllWordForms = False
-        .MatchWildcards = True
+        .MatchWildcards = wildcards
+        On Error Resume Next                            ' options a user may have left on in the Find dialog
+        .MatchPrefix = False
+        .MatchSuffix = False
+        .IgnorePunct = False
+        .IgnoreSpace = False
+        On Error GoTo 0
     End With
 End Sub
+
+' End of the word that starts at startPos: walks one visible character at a
+' time (MoveEndWhile can step over hidden field and control markers).
+Private Function WordEnd(ByVal r As Range, ByVal startPos As Long, ByVal limit As Long, ByRef chars As String) As Long
+    Dim c As Range, k As Long, t As String
+    Set c = r.Duplicate
+    k = startPos + 1
+    Do While k < limit
+        c.SetRange k, k + 1
+        t = c.Text
+        If Len(t) <> 1 Or c.Start <> k Or c.End <> k + 1 Then Exit Do
+        If InStr(1, chars, t, vbBinaryCompare) = 0 Then Exit Do
+        k = k + 1
+    Loop
+    WordEnd = k
+End Function
+
+Private Function TryApplyToken(ByVal r As Range, ByRef src As String, ByRef dst As String) As Boolean
+    On Error GoTo Failed
+    ApplyToken r, src, dst
+    TryApplyToken = True
+    Exit Function
+Failed:
+End Function
 
 ' Replace the text of one word. If the word has mixed formatting, only the
 ' changed pieces are replaced (right to left) so every letter keeps its format.
@@ -371,11 +430,12 @@ Private Function IsUniform(ByVal r As Range) As Boolean
     IsUniform = True
 End Function
 
-' Word wildcard pattern that matches one word of the source script
-Private Function TokenPattern(ByVal mode As Long) As String
+' Every character that can be part of a word of the source script, listed
+' one by one (used both inside a [...] Find pattern and with MoveEndWhile)
+Private Function TokenChars(ByVal mode As Long) As String
     Dim cls As String, k As Long
     If SourceIsLatin(mode) Then
-        cls = "A-Za-z" & ChrW(&HC7) & ChrW(&HE7) & ChrW(&HD6) & ChrW(&HF6) & _
+        cls = LatinLetters() & ChrW(&HC7) & ChrW(&HE7) & ChrW(&HD6) & ChrW(&HF6) & _
               ChrW(&H11E) & ChrW(&H11F) & ChrW(&H15E) & ChrW(&H15F) & _
               "'`" & ChrW(&HB4) & ChrW(&H2BB) & ChrW(&H2BC) & ChrW(&H2018) & ChrW(&H2019)
     Else
@@ -385,31 +445,61 @@ Private Function TokenPattern(ByVal mode As Long) As String
         cls = cls & ChrW(&H401) & ChrW(&H451) & ChrW(&H40E) & ChrW(&H45E) & ChrW(&H492) & _
               ChrW(&H493) & ChrW(&H49A) & ChrW(&H49B) & ChrW(&H4B2) & ChrW(&H4B3)
     End If
-    TokenPattern = "[" & cls & "]{1,}"
+    TokenChars = cls
 End Function
 
-' Ranges holding URLs, www addresses, e-mails and bare domains (kun.uz)
+Private Function LatinLetters() As String
+    Dim k As Long, s As String
+    For k = 65 To 90
+        s = s & ChrW(k) & ChrW(k + 32)
+    Next k
+    LatinLetters = s
+End Function
+
+' Ranges holding URLs, www addresses, e-mails and bare domains (kun.uz).
+' Plain-text searches for "://", "www.", "@" and ".uz" etc., each widened to the
+' surrounding address characters: no wildcards, so it works in every locale.
 Private Function FindLinks(ByVal target As Range) As Collection
-    Dim col As New Collection, pats As Collection, p As Variant, t As Variant
-    Dim r As Range, urlc As String
-    urlc = "[A-Za-z0-9./:_=&%#~+\-\?]"
-    Set pats = New Collection
-    pats.Add "[A-Za-z]{1,}://" & urlc & "{1,}"
-    pats.Add "www." & urlc & "{1,}"
-    pats.Add "[A-Za-z0-9._\-]{1,}\@[A-Za-z0-9.\-]{1,}"
-    For Each t In Array("uz", "com", "ru", "org", "net", "gov", "edu", "io", "info")
-        pats.Add "[A-Za-z0-9\-]{1,}." & t & ">"
-    Next t
-    For Each p In pats
+    Dim col As New Collection, lit As Variant, r As Range, w As Range, nx As Range
+    Dim urlc As String, k As Long, ok As Boolean, pos As Long, stalls As Long
+    For k = 48 To 57
+        urlc = urlc & ChrW(k)
+    Next k
+    urlc = urlc & LatinLetters() & "./:_=&%#~+-?@"
+    For Each lit In Array("://", "www.", "@", ".uz", ".com", ".ru", ".org", ".net", ".gov", ".edu", ".io", ".info")
+        pos = target.Start
+        stalls = 0
         Set r = target.Duplicate
-        SetupFind r, CStr(p)
+        r.SetRange pos, pos                             ' collapsed: see ConvertRange
+        SetupFind r, CStr(lit), False
         Do While r.Find.Execute
             If r.Start >= target.End Then Exit Do
-            col.Add r.Duplicate
+            If r.Start < pos Then                       ' went backwards: never loop on it
+                stalls = stalls + 1
+                If stalls > 3 Then Exit Do
+                r.SetRange pos, pos
+                GoTo NextMatch
+            End If
+            stalls = 0
+            ok = True
+            If Left$(lit, 1) = "." Then                 ' a domain ending must end the word: kun.uz, not .uzbek
+                Set nx = r.Duplicate
+                nx.Collapse 0                           ' wdCollapseEnd
+                nx.MoveEnd 1, 1                         ' one character
+                ok = Not (nx.Text Like "[A-Za-z0-9]")
+            End If
+            If ok Then
+                Set w = r.Duplicate
+                w.MoveStartWhile urlc, BACKWARD_ALL
+                w.MoveEndWhile urlc, FORWARD_ALL
+                col.Add w
+            End If
             If r.End >= target.End Then Exit Do
-            r.SetRange r.End, target.End
+            pos = r.End
+            r.SetRange pos, pos
+NextMatch:
         Loop
-    Next p
+    Next lit
     Set FindLinks = col
 End Function
 
